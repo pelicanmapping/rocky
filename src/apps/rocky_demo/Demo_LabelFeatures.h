@@ -56,7 +56,7 @@ auto Demo_LabelFeatures = [](Application& app)
             auto feature = iter.next();
             if (feature.valid())
             {
-                auto name = feature.field("name").stringValue();
+                auto name = feature.field("NAME").stringValue();
                 if (!name.empty())
                 {
                     auto& candidate = candidates[name];
@@ -64,7 +64,7 @@ auto Demo_LabelFeatures = [](Application& app)
                     if (area > candidate.area)
                     {
                         candidate.area = area;
-                        candidate.pop = feature.field("pop").doubleValue();
+                        candidate.pop = feature.field("POP").doubleValue();
                         candidate.centroid = feature.extent.centroid();
                     }
                 }
