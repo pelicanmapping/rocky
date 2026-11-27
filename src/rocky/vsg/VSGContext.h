@@ -178,6 +178,7 @@ namespace ROCKY_NAMESPACE
 
         mutable std::shared_mutex _viewCompileMutex;
         mutable std::mutex _compileMutex;
+        mutable std::mutex _compileTraversalMutex; // guards access to VSG's (not thread-safe) CompileManager
         vsg::CompileResult _compileResult;
 
         // deferred deletion container (garbage collector)

@@ -629,9 +629,13 @@ VSGContextImpl::compile(vsg::ref_ptr<vsg::Object> compilable)
     // Guard view retirement through result publication without blocking ordinary frame updates.
     std::shared_lock viewLock(_viewCompileMutex);
 
-    // note: this can block (with a fence) until a compile traversal is available.
-    // Be sure to group as many compiles together as possible for maximum performance.
-    auto cr = _viewer->compileManager->compile(compilable);
+    vsg::CompileResult cr;
+    {
+        std::scoped_lock traversalLock(_compileTraversalMutex);
+        // note: this can block (with a fence) until a compile traversal is available.
+        //  Be sure to group as many compiles together as possible for maximum performance.
+        cr = _viewer->compileManager->compile(compilable);
+    }
 
     if (cr)
     {
@@ -812,19 +816,22 @@ VSGContextImpl::compileRenderGraph(vsg::ref_ptr<vsg::RenderGraph> renderGraph, v
     ROCKY_SOFT_ASSERT_AND_RETURN(view, void());
 
     // Keep later resource compilation compatible with this view's render target.
-    if (renderGraph->framebuffer)
-        viewer()->compileManager->add(*renderGraph->framebuffer, vsg::ref_ptr<vsg::View>(view));
-    else
-        viewer()->compileManager->add(*window, vsg::ref_ptr<vsg::View>(view));
+    vsg::CompileResult result;
+    {
+        std::scoped_lock traversalLock(_compileTraversalMutex);
+        if (renderGraph->framebuffer)
+            viewer()->compileManager->add(*renderGraph->framebuffer, vsg::ref_ptr<vsg::View>(view));
+        else
+            viewer()->compileManager->add(*window, vsg::ref_ptr<vsg::View>(view));
 
-    // Compile the new render pass for this view.
-    // The lambda idiom is taken from vsgexamples/dynamicviews
-    auto result = viewer()->compileManager->compile(renderGraph, 
-        [view](vsg::Context& compileContext) -> bool
-        {
-            return compileContext.view.ref_ptr() == view;
-        });
-
+        // Compile the new render pass for this view.
+        // The lambda idiom is taken from vsgexamples/dynamicviews
+        result = viewer()->compileManager->compile(renderGraph,
+            [view](vsg::Context& compileContext) -> bool
+            {
+                return compileContext.view.ref_ptr() == view;
+            });
+    }
     // if something was compiled, we need to update the viewer:
     if (result.requiresViewerUpdate())
     {
@@ -846,6 +853,7 @@ VSGContextImpl::removeViewCompileContexts(vsg::View* view)
     {
         // VSG currently owns one compile traversal and has no remove API. Run through its manager
         // so removal waits for in-flight compilation and also applies to later background compiles.
+        std::scoped_lock traversalLock(_compileTraversalMutex);
         auto result = _viewer->compileManager->compile(removal);
         if (!removal->completed)
         {
