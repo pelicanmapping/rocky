@@ -11,6 +11,7 @@
 #include "Version.h"
 #include "json.h"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <random>
@@ -154,6 +155,32 @@ namespace
         std::string data;
         std::vector<KeyValuePair> headers;
     };
+
+    //! Reports the HTTP status and a bounded excerpt of a textual error body. Only 404 is permanently cached.
+    Failure httpFailure(int status, std::string_view body, std::string_view fallback)
+    {
+        std::string message = "HTTP " + std::to_string(status);
+        constexpr std::size_t limit = 1024;
+        auto excerpt = body.substr(0, limit);
+        const bool printable = std::all_of(excerpt.begin(), excerpt.end(), [](unsigned char c) {
+            return (c >= ' ' && c != 127) || c == '\r' || c == '\n' || c == '\t';
+        });
+
+        if (printable && excerpt.find_first_not_of(" \r\n\t") != std::string_view::npos)
+        {
+            message += ": ";
+            message.append(excerpt);
+            if (body.size() > limit)
+                message += "...";
+        }
+        else if (!fallback.empty())
+        {
+            message += ": ";
+            message.append(fallback);
+        }
+
+        return Failure(status == 404 ? Failure::ResourceUnavailable : Failure::ServiceUnavailable, message);
+    }
 
     std::string findHeader(const std::vector<KeyValuePair>& headers, const std::string& name)
     {
@@ -430,15 +457,7 @@ namespace
 
             if (response.status != 200)
             {
-                if (response.status == 404) // NOT FOUND (permanent)
-                {
-                    return Failure(Failure::ResourceUnavailable, request.url);
-                }
-                else
-                {
-                    // Only missing resources belong in the permanent error cache.
-                    return Failure(Failure::ServiceUnavailable, std::to_string(response.status));
-                }
+                return httpFailure(response.status, response.data, response.status == 404 ? request.url : std::string_view{});
             }
         }
         else
@@ -548,11 +567,7 @@ namespace
                         Log()->info(LC "({} {:4d}ms {:6d}b {}) HTTP GET {} ({})", res->status, (int)dur_ms, res->body.size(), ct, request.url, cachestatus);
                     }
 
-                    if (res->status == 404) // NOT FOUND (permanent)
-                    {
-                        return Failure(Failure::ResourceUnavailable, httplib::status_message(res->status));
-                    }
-                    else if (res->status == 429) // TOO MANY REQUESTS (rate limiting)
+                    if (res->status == 429) // TOO MANY REQUESTS (rate limiting)
                     {
                         if (--max_attempts > 0)
                         {
@@ -566,12 +581,11 @@ namespace
                         else
                         {
                             Log()->info(LC + std::string("Retries exhausted with ") + proto_host_port + path);
-                            return Failure(Failure::ServiceUnavailable, httplib::status_message(res->status));
                         }
                     }
-                    else if (res->status != 200)
+                    if (res->status != 200)
                     {
-                        return Failure(Failure::ServiceUnavailable, httplib::status_message(res->status));
+                        return httpFailure(res->status, res->body, httplib::status_message(res->status));
                     }
 
                     response.status = res->status;

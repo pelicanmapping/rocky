@@ -65,6 +65,12 @@ AzureImageLayer::to_json() const
 Result<>
 AzureImageLayer::openImplementation(const IOOptions& io)
 {
+    if (subscriptionKey.value().find_first_not_of(" \t\r\n\f\v") == std::string::npos)
+    {
+        return Failure(Failure::ConfigurationError,
+            "Azure Maps requires a subscription key. Set AZURE_KEY or the layer's subscriptionKey property.");
+    }
+
     auto parent = super::openImplementation(io);
     if (parent.failed())
         return parent;
@@ -81,9 +87,9 @@ AzureImageLayer::openImplementation(const IOOptions& io)
     auto result = createTileImplementation(test, io);
     if (result.failed())
     {
-        Log()->warn(LC "Failed to fetch test tile: {}", result.error().message);
+        const auto& error = result.error();
+        return Failure(error.type, "Azure Maps test tile failed: " + (error.message.empty() ? error.string() : error.message));
     }
-
 
     ROCKY_TODO("When disk cache is implemented, disable it here (or come up with a mechanism to ensure it only lasts six months/the period specified in the response header) to comply with ToS.");
 
