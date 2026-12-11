@@ -12,6 +12,12 @@
 
 #include <rocky/rocky.h>
 #include <rocky/rocky_imgui.h>
+#include <vsg/core/Exception.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cstdlib>
+#include <string_view>
 
 using namespace ROCKY_NAMESPACE;
 
@@ -232,8 +238,35 @@ struct MainGUI : public vsg::Inherit<ImGuiContextNode, MainGUI>
 
 
 int main(int argc, char** argv)
+try
 {
     vsg::CommandLine args(&argc, argv);
+    auto traits = vsg::WindowTraits::create(10, 10, 1920, 1080, "Main Window");
+    if (std::find(argv + 1, argv + argc, std::string_view("--help")) != argv + argc)
+    {
+        // Application prints the shared options and exits when it sees --help.
+        std::cout << "rocky_demo options\n"
+                  << "    --screen N    Start on VSG screen N (zero-based). Overrides ROCKY_SCREEN.\n";
+    }
+    else
+    {
+        std::string argument;
+        const bool hasScreenArg = args.read("--screen", argument) || args.read("--screen");
+        const char* setting = hasScreenArg ? argument.c_str() : std::getenv("ROCKY_SCREEN");
+        if (setting)
+        {
+            std::string_view value(setting);
+            const char* end = value.data() + value.size();
+            auto result = std::from_chars(value.data(), end, traits->screenNum);
+            if (result.ec != std::errc{} || result.ptr != end || traits->screenNum < 0)
+            {
+                Log()->error("{} requires a non-negative screen index, for example 0 or 1.",
+                    hasScreenArg ? "--screen" : "ROCKY_SCREEN");
+                return 1;
+            }
+        }
+    }
+
     const bool openfreemap = args.read("--openfreemap");
     std::string vectorStyle = "openfreemap-terrain.style.json";
     args.read("--vector-style", vectorStyle);
@@ -280,8 +313,9 @@ int main(int argc, char** argv)
     }
 
     // Create the main window:
-    auto traits = vsg::WindowTraits::create(10, 10, 1920, 1080, "Main Window");
     auto& window = app.display.addWindow(traits);
+    if (!window)
+        return 1;
 
     if (openfreemap)
     {
@@ -315,4 +349,9 @@ int main(int argc, char** argv)
 
     // run until the user quits.
     return app.run();
+}
+catch (const vsg::Exception& e)
+{
+    Log()->error("{}", e.what());
+    return 1;
 }
