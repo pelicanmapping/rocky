@@ -93,8 +93,12 @@ bool SlugPassNode::initialize(VSGContext context)
     auto compiler = vsg::ShaderCompiler::create();
     compiler->defaults = context->shaderCompileSettings;
     vsg::ShaderStages stages{ vertex, fragment };
+#if VSG_API_VERSION_GREATER_EQUAL(1, 1, 18)
+    const auto& defines = context->shaderCompileSettings->defines;
+#else
     std::vector<std::string> defines(context->shaderCompileSettings->defines.begin(),
         context->shaderCompileSettings->defines.end());
+#endif
     if (!compiler->compile(stages, defines, context->readerWriterOptions)) return false;
 
     auto shaderSet = vsg::ShaderSet::create(vsg::ShaderStages{ vertex, fragment });

@@ -185,7 +185,7 @@ createGBufferShaderSet(vsg::Options* options)
 
     //shaderSet->optionalDefines.emplace("VSG_GBUFFER");
     shaderSet->defaultShaderHints = vsg::ShaderCompileSettings::create();
-    shaderSet->defaultShaderHints->defines.emplace("VSG_GBUFFER");
+    shaderSet->defaultShaderHints->defines.insert("VSG_GBUFFER");
 
     // Configure ColorBlendState for 2 color attachments (albedo + normal)
     // and assign it as the "default" state for a piepline.

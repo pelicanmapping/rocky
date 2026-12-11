@@ -106,7 +106,16 @@ auto Demo_Environment = [](Application& app)
             if (auto* vds = viewDependentState(mainView.vsgView))
             {
                 ImGuiLTable::SliderDouble("Shadow max distance", &vds->maxShadowDistance, 0.0f, 50000.0f, "%.0lf", ImGuiSliderFlags_Logarithmic);
-                ImGuiLTable::SliderDouble("Shadow map bias", &vds->shadowMapBias, 0.0, 0.1, "%.5lf", ImGuiSliderFlags_Logarithmic);
+#if VSG_API_VERSION_GREATER_EQUAL(1, 1, 17)
+                if (ImGuiLTable::SliderFloat("Shadow map bias", &vds->shadowMapBias->value().constantBias,
+                    0.0f, 0.1f, "%.5f", ImGuiSliderFlags_Logarithmic))
+                {
+                    app.vsgcontext->upload(vsg::BufferInfoList{ vds->shadowMapBiasBufferInfo });
+                }
+#else
+                ImGuiLTable::SliderDouble("Shadow map bias", &vds->shadowMapBias,
+                    0.0, 0.1, "%.5lf", ImGuiSliderFlags_Logarithmic);
+#endif
                 ImGuiLTable::SliderDouble("Shadow lambda", &vds->lambda, 0.0, 1.0, "%.3lf");
             }
 

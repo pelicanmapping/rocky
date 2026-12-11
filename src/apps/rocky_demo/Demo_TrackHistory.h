@@ -286,15 +286,15 @@ auto Demo_TrackHistory = [](Application& app)
 
         ImGuiLTable::SliderFloat("Update frequency", &system->update_hertz, 1.0f, 15.0f);
 
-        app.registry.read([&](entt::registry& r)
-            {
-                auto& style = r.get<LineStyle>(system->trackStyles[0]);
-                if (ImGuiLTable::ColorEdit3("Color", &style.color.x))
-                    style.dirty(r);
+        {
+            auto [lock, registry] = app.registry.write();
+            auto& style = registry.get<LineStyle>(system->trackStyles[0]);
+            if (ImGuiLTable::ColorEdit3("Color", &style.color.x))
+                style.dirty(registry);
 
-                if (ImGuiLTable::SliderFloat("Width", &style.width, 1.0f, 5.0f))
-                    style.dirty(r);
-            });
+            if (ImGuiLTable::SliderFloat("Width", &style.width, 1.0f, 5.0f))
+                style.dirty(registry);
+        }
         
         ImGuiLTable::Text("Freelist size", "%ld", system->freelist.size());
 

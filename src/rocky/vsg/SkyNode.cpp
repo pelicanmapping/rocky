@@ -330,7 +330,11 @@ SkyNode::setShowAtmosphere(bool show)
             children.erase(iter);
 
             // activate in shaders
+#if VSG_API_VERSION_GREATER_EQUAL(1, 1, 18)
+            _context->shaderCompileSettings->defines.values.erase("ROCKY_HAS_ATMOSPHERE");
+#else
             _context->shaderCompileSettings->defines.erase("ROCKY_HAS_ATMOSPHERE");
+#endif
             // TODO: dirty shaders
         }
     }

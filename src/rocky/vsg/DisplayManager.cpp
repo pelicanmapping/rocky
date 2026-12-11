@@ -610,7 +610,7 @@ DisplayManager::addWindow(vsg::ref_ptr<vsg::WindowTraits> traits)
 
     if (sharedDevice()->supportsDeviceExtension(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME))
     {
-        vsgcontext->shaderCompileSettings->defines.emplace("ROCKY_HAS_VK_BARYCENTRIC_EXTENSION");
+        vsgcontext->shaderCompileSettings->defines.insert("ROCKY_HAS_VK_BARYCENTRIC_EXTENSION");
     }
 
     return window;

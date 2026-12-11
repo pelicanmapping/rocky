@@ -54,9 +54,8 @@ TEST_CASE("decal culling and terrain shaders compile together", "[projection][sh
         return;
     }
 
-    std::vector<std::string> defines;
     SECTION("raster only") { }
-    SECTION("vector enabled") { defines.emplace_back("ROCKY_HAS_SLUGHORN"); }
+    SECTION("vector enabled") { compiler->defaults->defines.insert("ROCKY_HAS_SLUGHORN"); }
 
     const auto shadersPath = std::filesystem::path(__FILE__).parent_path().parent_path() / "rocky/vsg/shaders";
     auto options = vsg::Options::create();
@@ -64,7 +63,7 @@ TEST_CASE("decal culling and terrain shaders compile together", "[projection][sh
     auto compute = vsg::ShaderStage::read(
         VK_SHADER_STAGE_COMPUTE_BIT, "main", (shadersPath / "rocky.decal.cull.comp").string(), options);
     REQUIRE(compute);
-    REQUIRE(compiler->compile(compute, defines, options));
+    REQUIRE(compiler->compile(compute, {}, options));
     CHECK_FALSE(compute->module->code.empty());
 
     auto vertex = vsg::ShaderStage::read(
@@ -74,7 +73,7 @@ TEST_CASE("decal culling and terrain shaders compile together", "[projection][sh
     REQUIRE(vertex);
     REQUIRE(fragment);
     vsg::ShaderStages shaders{ vertex, fragment };
-    REQUIRE(compiler->compile(shaders, defines, options));
+    REQUIRE(compiler->compile(shaders, {}, options));
     CHECK_FALSE(vertex->module->code.empty());
     CHECK_FALSE(fragment->module->code.empty());
 
@@ -85,7 +84,7 @@ TEST_CASE("decal culling and terrain shaders compile together", "[projection][sh
     REQUIRE(debugVertex);
     REQUIRE(debugFragment);
     vsg::ShaderStages debugShaders{ debugVertex, debugFragment };
-    REQUIRE(compiler->compile(debugShaders, defines, options));
+    REQUIRE(compiler->compile(debugShaders, {}, options));
     CHECK_FALSE(debugVertex->module->code.empty());
     CHECK_FALSE(debugFragment->module->code.empty());
 }

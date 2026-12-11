@@ -1,11 +1,11 @@
 {
   "name": "vsgxchange",
-  "version": "1.1.9",
-  "port-version": 1,
+  "version": "1.1.15",
   "description": "Utility library for converting 3rd party images, models and fonts formats to/from VulkanSceneGraph.",
   "homepage": "https://github.com/vsg-dev/vsgXchange",
   "license": "MIT",
   "dependencies": [
+    "stb",
     {
       "name": "vcpkg-cmake",
       "host": true
@@ -14,7 +14,10 @@
       "name": "vcpkg-cmake-config",
       "host": true
     },
-    "vsg"
+    {
+      "name": "vsg",
+      "version>=": "1.1.18"
+    }
   ],
   "features": {
     "assimp": {
@@ -33,7 +36,7 @@
       ]
     },
     "draco": {
-      "description": "Enable support for draco decompression",
+      "description": "Enable support for reading Draco-compressed glTF meshes",
       "dependencies": [
         "draco"
       ]
@@ -64,6 +67,15 @@
           "features": [
             "vulkan"
           ]
+        }
+      ]
+    },
+    "meshoptimizer": {
+      "description": "Enable mesh optimization with meshoptimizer",
+      "dependencies": [
+        {
+          "name": "meshoptimizer",
+          "version>=": "1.2"
         }
       ]
     },
