@@ -362,6 +362,45 @@ TEST_CASE("Styled MVT preserves holes batches strokes and reuses source detail",
     CHECK(gapLayer->stats().bufferedStrokeBatches == 1);
 }
 
+//! A point-only source retains no drawable geometry but still occupies one decoded-cache entry.
+TEST_CASE("Empty styled tiles respect the decoded cache budget", "[mapbox-style][mvt]")
+{
+    auto context = ContextFactory::create();
+    Files files;
+    std::string geometry, feature, layerData, tile;
+    varint(geometry, 9); // MoveTo
+    varint(geometry, 2);
+    varint(geometry, 2);
+    scalar(feature, 3, 1); // POINT
+    bytes(feature, 4, geometry);
+    bytes(layerData, 1, "places");
+    bytes(layerData, 2, feature);
+    scalar(layerData, 5, 4096);
+    scalar(layerData, 15, 2);
+    bytes(tile, 3, layerData);
+    { std::ofstream out(files.directory / "0.pbf", std::ios::binary); out << tile; }
+    const auto style = files.directory / "style.json";
+    {
+        std::ofstream out(style);
+        out << R"({"version":8,"sources":{"s":{"type":"vector","maxzoom":0,"tiles":["0.pbf"]}},"layers":[
+          {"id":"areas","type":"fill","source":"s","source-layer":"places","paint":{"fill-color":"#ffffff"}}]})";
+    }
+    for (std::size_t budget : {0u, 1u, 4096u})
+    {
+        auto layer = StyledFeatureLayer::create();
+        layer->styleURI = URI(style.generic_string());
+        layer->decodedCacheBytes = budget;
+        REQUIRE(layer->open(context.get()->io).ok());
+        auto result = layer->createTile(TileKey(0, 0, 0, Profile("spherical-mercator")), context.get()->io);
+        REQUIRE(result.ok());
+        CHECK(result->shapes.empty());
+        auto stats = layer->stats();
+        CHECK(stats.cacheBytes <= budget);
+        CHECK(stats.cachedTiles == (budget == 4096u ? 1u : 0u));
+        CHECK((stats.cacheBytes > 0) == (stats.cachedTiles > 0));
+    }
+}
+
 TEST_CASE("MVT sources share persistent content caching across layers", "[mapbox-style][content-cache]")
 {
     auto context = ContextFactory::create();

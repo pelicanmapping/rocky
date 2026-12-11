@@ -40,6 +40,9 @@
 #include <rocky/vsg/ecs/TransformDetail.h>
 #include <rocky/vsg/ecs/FeatureBuilder.h>
 
+static_assert(ROCKY_VERSION_AT_LEAST(ROCKY_VERSION_MAJOR, ROCKY_VERSION_MINOR, ROCKY_VERSION_REV),
+    "The public version macro must accept the current version");
+
 // Public headers must not expose implementation-only shader definitions, even transitively.
 #ifdef ROCKY_DEFINES
 #error "Public Rocky headers must not include ShaderDefines.h"
