@@ -91,8 +91,6 @@ AzureImageLayer::openImplementation(const IOOptions& io)
         return Failure(error.type, "Azure Maps test tile failed: " + (error.message.empty() ? error.string() : error.message));
     }
 
-    ROCKY_TODO("When disk cache is implemented, disable it here (or come up with a mechanism to ensure it only lasts six months/the period specified in the response header) to comply with ToS.");
-
     ROCKY_TODO("update attribution - it's a separate API call and depends on the visible region and zoom level, or can be queried for individual tiles, or there's an API to get a big JSON object with strings for each region of the world all at once");
 
     return ResultVoidOK;

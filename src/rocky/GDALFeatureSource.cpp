@@ -746,18 +746,23 @@ Result<std::shared_ptr<const FeatureSource::Batch>> GDALFeatureSource::query(
                 return Failure("GDAL spatial queries require simple point, line, or polygon geometry");
             // The private query feature can drop M while retaining Z; Rocky has no measure ordinate.
             OGR_G_SetMeasured(geometry, FALSE);
-            vertices += queryVertices(geometry);
-            if (vertices > request.maxVertices || batch->records.size() >= request.maxFeatures)
+            if (indexed)
             {
-                auto failure = Failure("GDAL query exceeds feature/vertex budget; prepare an index or coarser data");
-                if (!indexed) state->failure = failure;
-                return failure;
+                vertices += queryVertices(geometry);
+                if (vertices > request.maxVertices || batch->records.size() >= request.maxFeatures)
+                    return Failure("GDAL query exceeds feature/vertex budget; prepare an index or coarser data");
+            }
+            else if (queryVertices(geometry) > (unindexedCacheBytes - batch->bytes) / 32u)
+            {
+                // Reject oversized geometry before allocating its decoded coordinate arrays.
+                state->failure = Failure("GDAL import exceeds unindexedCacheBytes; prepare a spatial index");
+                return state->failure.error();
             }
             Record record;
             record.collection = OGR_L_GetName(layer);
             create_feature_from_OGR_handle(handle, srs, names, record.feature);
             batch->bytes += queryBytes(record);
-            const auto budget = indexed ? request.maxBytes : std::min(request.maxBytes, unindexedCacheBytes);
+            const auto budget = indexed ? request.maxBytes : unindexedCacheBytes;
             if (batch->bytes > budget)
             {
                 auto failure = Failure("GDAL query exceeds byte budget; prepare an index or coarser data");

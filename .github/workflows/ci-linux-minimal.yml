@@ -49,6 +49,7 @@ jobs:
           libxi-dev \
           libvulkan-dev \
           libvulkan1 \
+          mesa-vulkan-drivers \
           libxxf86vm-dev \
           libxcb1-dev \
           libx11-xcb-dev \
@@ -135,7 +136,7 @@ jobs:
     - name: Configure CMake
       shell: bash
       working-directory: ${{ runner.workspace }}/build
-      run: cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DROCKY_SUPPORTS_GDAL=ON -DROCKY_SUPPORT_QT=OFF -DROCKY_SUPPORTS_MBTILES=OFF -DROCKY_SUPPORTS_AZURE=OFF -DROCKY_SUPPORTS_BING=OFF -DCMAKE_TOOLCHAIN_FILE=${{ matrix.VCPKG_WORKSPACE }}/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_BUILD_TYPE=$BUILD_TYPE -DVCPKG_MANIFEST_DIR=$GITHUB_WORKSPACE -DVCPKG_OVERLAY_PORTS=$GITHUB_WORKSPACE/vcpkg-ports
+      run: cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DROCKY_SUPPORTS_GDAL=ON -DROCKY_SUPPORTS_QT=OFF -DROCKY_SUPPORTS_MBTILES=OFF -DROCKY_SUPPORTS_AZURE=OFF -DROCKY_SUPPORTS_BING=OFF -DCMAKE_TOOLCHAIN_FILE=${{ matrix.VCPKG_WORKSPACE }}/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_BUILD_TYPE=$BUILD_TYPE -DVCPKG_MANIFEST_DIR=$GITHUB_WORKSPACE -DVCPKG_OVERLAY_PORTS=$GITHUB_WORKSPACE/vcpkg-ports
 
     - name: 'Upload cmake configure log artifact'
       uses: actions/upload-artifact@v4
@@ -149,3 +150,14 @@ jobs:
       working-directory: ${{ runner.workspace }}/build
       shell: bash
       run: cmake --build . --config $BUILD_TYPE
+
+    - name: Run tests
+      working-directory: ${{ runner.workspace }}/build
+      shell: bash
+      env:
+        PROJ_DATA: ${{ runner.workspace }}/build/vcpkg_installed/${{ matrix.triplet }}/share/proj
+        ROCKY_FILE_PATH: ${{ github.workspace }}/src/rocky/vsg
+      run: |
+        curl --fail --location --retry 3 https://cdn.proj.org/us_nga_egm96_15.tif -o "$PROJ_DATA/us_nga_egm96_15.tif"
+        echo "db493027562c9b004d7220fa881f5603adada4e1c5029b933fa7de4547b0e78d  $PROJ_DATA/us_nga_egm96_15.tif" | sha256sum --check
+        ctest -C "$BUILD_TYPE" --output-on-failure --no-tests=error

@@ -121,6 +121,9 @@ function(rocky_glob out_var)
     set(${out_var} ${_items} PARENT_SCOPE)
 endfunction()
 
+# Register the SDK test executable with CTest.
+enable_testing()
+
 # source code
 add_subdirectory(src)
 

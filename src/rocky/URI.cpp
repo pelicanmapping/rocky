@@ -758,7 +758,9 @@ auto URI::read(const IOOptions& io) const -> Result<URIResponse>
     // protect against multiple threads trying to read the same URI at the same time
     detail::ScopedGate<std::string> gate(io.services().uriGate, full());
 
-    if (io.services().contentCache)
+    // URL-only caches cannot distinguish responses selected by request headers.
+    const bool shareResponse = _context.headers.empty();
+    if (shareResponse && io.services().contentCache)
     {
         auto cached = io.services().contentCache->get(full());
         if (cached.has_value() && cached->ok())
@@ -772,7 +774,7 @@ auto URI::read(const IOOptions& io) const -> Result<URIResponse>
     Content content;
 
     // check the dead pool, if available.
-    if (io.services().deadpool)
+    if (shareResponse && io.services().deadpool)
     {
         if (auto r = io.services().deadpool->get(full()))
         {
@@ -825,7 +827,7 @@ auto URI::read(const IOOptions& io) const -> Result<URIResponse>
         if (r.failed())
         {
             // if the error is unrecoverable, deadpool it.
-            if (io.services().deadpool && r.error().type == Failure::ResourceUnavailable)
+            if (shareResponse && io.services().deadpool && r.error().type == Failure::ResourceUnavailable)
             {
                 io.services().deadpool->put(full(), r.error());
             }
@@ -858,7 +860,7 @@ auto URI::read(const IOOptions& io) const -> Result<URIResponse>
     auto t1 = std::chrono::steady_clock::now();
     content.timestamp = std::chrono::system_clock::now();
 
-    if (io.services().contentCache)
+    if (shareResponse && io.services().contentCache)
     {
         io.services().contentCache->put(full(), Result<Content>(content));
     }

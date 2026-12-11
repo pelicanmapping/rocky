@@ -126,6 +126,9 @@ TEST_CASE("GDAL spatial queries preserve fields and enforce bounded complete res
         REQUIRE(source->open().ok());
         FeatureSource::Query query;
         query.extent = GeoExtent(SRS::SPHERICAL_MERCATOR,-2000000,-2000000,2000000,2000000);
+        auto small = query;
+        small.maxVertices = 1;
+        REQUIRE(source->query(small, context.get()->io).failed());
         auto result = source->query(query, context.get()->io);
         REQUIRE(result.ok());
         REQUIRE(result.value()->records.size() == 1);

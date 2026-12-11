@@ -9,7 +9,7 @@
 using namespace ROCKY_NAMESPACE;
 namespace
 {
-    constexpr std::uint64_t magic = 0x3145484341434b52ull; // RKCACHE1
+    constexpr std::uint64_t magic = 0x3245484341434b52ull; // RKCACHE2; v1 could contain header-dependent responses
     constexpr std::uint64_t maxData = 256u * 1024u * 1024u, maxText = 1024u * 1024u;
 
     //! Computes a stable checksum/filename hash; stored keys independently protect against filename collisions.
