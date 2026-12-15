@@ -53,10 +53,6 @@ namespace
     };
 }
 
-// Run passing coverage with "[issue229]~[issue229-repro]".
-// Known failures are hidden from the default suite; select "[issue229-repro]" to run them as ordinary assertions.
-// Do not use !shouldfail: a repaired behavior should pass, and unrelated assertion failures must remain visible.
-
 //! Compare scalar and bulk QSC transforms across the seam without involving extent or raster coordinate handling.
 TEST_CASE("Issue 229 QSC point transforms agree with global-geodetic", "[srs][antimeridian][issue229]")
 {
@@ -108,7 +104,7 @@ TEST_CASE("Issue 229 QSC point transforms agree with global-geodetic", "[srs][an
 }
 
 //! Reproduce the legacy bound CRS losing the longitude span used to clamp QSC samples during tile assembly.
-TEST_CASE("Issue 229 legacy geographic metadata and extents", "[.][antimeridian][issue229][issue229-repro]")
+TEST_CASE("Issue 229 legacy geographic metadata and extents", "[antimeridian][issue229][issue229-repro]")
 {
     const SRS legacy(legacyLongLat);
     const Profile geodetic("global-geodetic");
@@ -240,8 +236,8 @@ TEST_CASE("Issue 229 crossing raster and extent controls", "[geoimage][geoextent
     }
 }
 
-//! These positive expectations stay hidden until bound geographic CRS metadata enables longitude handling.
-TEST_CASE("Issue 229 legacy crossing raster and extent regression", "[.][antimeridian][issue229][issue229-repro]")
+//! Verify that a bound geographic CRS preserves the longitude span at the seam.
+TEST_CASE("Issue 229 legacy crossing raster and extent regression", "[antimeridian][issue229][issue229-repro]")
 {
     checkCrossingRasterAndExtents(legacyLongLat);
 }
@@ -253,7 +249,7 @@ TEST_CASE("Issue 229 global-geodetic QSC tile assembly", "[imagelayer][antimerid
 }
 
 //! The same synthetic dataset with the original legacy CRS must yield the same longitude signal at the seam.
-TEST_CASE("Issue 229 legacy QSC tile assembly regression", "[.][antimeridian][issue229][issue229-repro]")
+TEST_CASE("Issue 229 legacy QSC tile assembly regression", "[antimeridian][issue229][issue229-repro]")
 {
     checkQSCTileAssembly(legacyLongLat);
 }

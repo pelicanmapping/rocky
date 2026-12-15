@@ -1,7 +1,6 @@
 {
     "name": "rocky",
-    "version-string": "1.1.0",
-    "port-version": 1,
+    "version-string": "1.2.0",
     "description": "3D Maps SDK for C++/Vulkan",
     "homepage": "https://github.com/pelicanmapping/rocky",
     "supports": "!(x86 | wasm32)",

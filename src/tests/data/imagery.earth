@@ -1,0 +1,5 @@
+<map>
+    <TMSImage name="Test imagery">
+        <url>tilemap.xml</url>
+    </TMSImage>
+</map>

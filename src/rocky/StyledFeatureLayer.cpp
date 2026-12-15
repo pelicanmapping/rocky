@@ -502,6 +502,7 @@ struct StyledFeatureLayer::Impl
     {
         std::shared_ptr<const SourceTile> tile;
         std::uint64_t used;
+        std::size_t bytes;
     };
     mutable std::map<std::string, Cached> cache;
     mutable std::size_t bytes = 0;
@@ -539,20 +540,21 @@ struct StyledFeatureLayer::Impl
             return decoded.error();
         if (io.canceled())
             return Failure_OperationCanceled;
+        // Charge the tile and its map entry even when the decoder retained no drawable features.
+        const auto entryBytes = decoded.value()->bytes + sizeof(SourceTile) + sizeof(decltype(cache)::value_type)
+            + identity.size() + 1u;
+        if (entryBytes <= owner.decodedCacheBytes)
         {
             std::scoped_lock lock(mutex);
-            if (decoded.value()->bytes <= owner.decodedCacheBytes)
+            while (bytes > owner.decodedCacheBytes - entryBytes)
             {
-                while (!cache.empty() && bytes + decoded.value()->bytes > owner.decodedCacheBytes)
-                {
-                    auto oldest = std::min_element(cache.begin(), cache.end(),
-                                                   [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
-                    bytes -= oldest->second.tile->bytes;
-                    cache.erase(oldest);
-                }
-                bytes += decoded.value()->bytes;
-                cache.emplace(identity, Cached{decoded.value(), ++clock});
+                auto oldest = std::min_element(cache.begin(), cache.end(),
+                    [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
+                bytes -= oldest->second.bytes;
+                cache.erase(oldest);
             }
+            cache.emplace(identity, Cached{decoded.value(), ++clock, entryBytes});
+            bytes += entryBytes;
         }
         return decoded;
     }

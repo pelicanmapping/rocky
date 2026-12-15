@@ -37,7 +37,7 @@ endif()
 # Main PROJECT definition
 project(
     rocky
-    VERSION 1.1.0
+    VERSION 1.2.0
     DESCRIPTION "Rocky by Pelican Mapping"
     HOMEPAGE_URL https://github.com/pelicanmapping/rocky
     LANGUAGES CXX C
@@ -120,6 +120,9 @@ function(rocky_glob out_var)
     list(FILTER _items EXCLUDE REGEX "(^|/)\\.[^/]*$")
     set(${out_var} ${_items} PARENT_SCOPE)
 endfunction()
+
+# Register the SDK test executable with CTest.
+enable_testing()
 
 # source code
 add_subdirectory(src)

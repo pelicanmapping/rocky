@@ -40,6 +40,9 @@
 #include <rocky/vsg/ecs/TransformDetail.h>
 #include <rocky/vsg/ecs/FeatureBuilder.h>
 
+static_assert(ROCKY_VERSION_AT_LEAST(ROCKY_VERSION_MAJOR, ROCKY_VERSION_MINOR, ROCKY_VERSION_REV),
+    "The public version macro must accept the current version");
+
 // Public headers must not expose implementation-only shader definitions, even transitively.
 #ifdef ROCKY_DEFINES
 #error "Public Rocky headers must not include ShaderDefines.h"
@@ -2809,9 +2812,9 @@ TEST_CASE("GDAL")
 TEST_CASE("TMS")
 {
     auto layer = TMSImageLayer::create();
-    layer->uri = "https://readymap.org/readymap/tiles/1.0.0/7/";
-    auto s = layer->open({});
-    CHECK((s.ok() || s.error().type == Failure::ResourceUnavailable));
+    layer->uri = (std::filesystem::path(__FILE__).parent_path() / "data/tilemap.xml").generic_string();
+    REQUIRE(layer->open({}).ok());
+    CHECK(layer->profile == Profile("global-geodetic"));
 }
 
 TEST_CASE("SRS")
@@ -3394,6 +3397,32 @@ namespace
     };
 }
 
+//! Requests with private headers bypass shared success and failure entries for the same URL.
+TEST_CASE("Header-dependent responses are isolated from URL caches", "[io][http-cache]")
+{
+    const std::string ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
+    const std::string missing = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+    TestHTTPServer server({ { ok }, { missing }, { ok }, { ok } });
+    IOOptions io;
+    io.maxNetworkAttempts = 1;
+    io.services().contentCache = std::make_shared<LRUCache<std::string, Result<Content>>>(4);
+    io.services().deadpool = std::make_shared<DealpoolService>(4);
+    URI::Context headers;
+    headers.headers.emplace_back("X-Variant", "private");
+    URI privateURI(server.url, headers);
+    REQUIRE(privateURI.read(io).ok());
+    CHECK(io.services().contentCache->size() == 0);
+    REQUIRE(privateURI.read(io).failed());
+    CHECK(io.services().deadpool->size() == 0);
+    REQUIRE(URI(server.url).read(io).ok());
+    CHECK(io.services().contentCache->size() == 1);
+    io.services().deadpool->put(server.url, Failure_ResourceUnavailable);
+    // Force another origin lookup while both URL caches contain entries.
+    auto response = privateURI.read(io);
+    REQUIRE(response.ok());
+    CHECK_FALSE(response->fromCache);
+}
+
 //! Temporary HTTP failures can recover with the same IO services; a missing resource remains cached.
 TEST_CASE("HTTP error cache permits recovery from temporary failures", "[io][http-cache]")
 {
@@ -3607,7 +3636,8 @@ TEST_CASE("HTTPS verifies peer trust and hostname", "[.tls]")
     }
 }
 
-TEST_CASE("IO")
+//! Optional live endpoint checks supplement the deterministic loopback transport tests.
+TEST_CASE("ReadyMap HTTP and HTTPS", "[.network]")
 {
     SECTION("HTTP")
     {
@@ -3647,6 +3677,11 @@ TEST_CASE("IO")
         }
     }
 
+}
+
+//! Verify file and web references resolve against the referring document.
+TEST_CASE("URI resolution", "[io]")
+{
     SECTION("URI")
     {
         URI file("C:/folder/filename.ext");
@@ -3681,7 +3716,8 @@ TEST_CASE("IO")
 
 TEST_CASE("Earth File")
 {
-    std::string earthFile = "https://raw.githubusercontent.com/gwaldron/osgearth/master/tests/readymap.earth";
+    const auto fixtures = std::filesystem::path(__FILE__).parent_path() / "data";
+    const auto earthFile = (fixtures / "imagery.earth").generic_string();
     EarthFileImporter importer;
     auto result = importer.read(earthFile, {});
     CHECKED_IF(result.ok())
@@ -3695,9 +3731,9 @@ TEST_CASE("Earth File")
         CHECK(r.ok());
 
         auto layers = mapNode->map->layers([&](auto layer) {
-            return layer->name == "ReadyMap 15m Imagery"; });
+            return layer->name == "Test imagery"; });
 
-        CHECK(layers.size() == 1);
+        REQUIRE(layers.size() == 1);
         
         auto layer1 = layers.front();
         CHECKED_IF(layer1)
@@ -3705,7 +3741,7 @@ TEST_CASE("Earth File")
             auto tms_layer = TMSImageLayer::cast(layer1);
             CHECK(tms_layer);
             CHECK(tms_layer->uri.has_value());
-            CHECK(tms_layer->uri.value().full() == "https://readymap.org/readymap/tiles/1.0.0/7/");
+            CHECK(tms_layer->uri.value().full() == (fixtures / "tilemap.xml").generic_string());
         }
     }
 }
