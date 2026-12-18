@@ -1,0 +1,31 @@
+{
+    "map": {
+        "name": "Mapterhorn",
+        "layers": [
+            {
+                "name": "Mapterhorn Imagery",
+                "type": "TMSImage",
+                "uri": "https://tiles.mapterhorn.com/imagery/{z}/{x}/{y}.webp",
+                "profile": "spherical-mercator",
+                "tileSize": 512,
+                "attribution": {
+                    "text": "\u00a9 Mapterhorn",
+                    "href": "https://mapterhorn.com/attribution"
+                }
+            },
+            {
+                "name": "Mapterhorn Elevation",
+                "type": "TMSElevation",
+                "uri": "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
+                "profile": "spherical-mercator",
+                "tileSize": 512,
+                "encoding": "terrarium",
+                "attribution": {
+                    "text": "\u00a9 Mapterhorn",
+                    "href": "https://mapterhorn.com/attribution"
+                }
+            }
+        ]
+    },
+    "profile": "global-qsc"
+}
